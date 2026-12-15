@@ -1,0 +1,15 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+dist/
+
+# Secrets and real data. Never commit these.
+.env
+capture/
+*.har
+
+# Private notes (handoffs, real data). Never commit.
+docs/private/

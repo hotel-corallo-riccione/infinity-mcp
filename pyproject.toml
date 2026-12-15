@@ -1,0 +1,37 @@
+[project]
+name = "infinity-mcp"
+version = "0.1.0"
+description = "Unofficial MCP server for the Zucchetti Infinity Scrigno hotel PMS."
+readme = "README.md"
+license = "AGPL-3.0-or-later"
+license-files = ["LICENSE"]
+requires-python = ">=3.12"
+dependencies = [
+  "mcp>=2.3,<3",
+  "httpx2>=2.18",
+  "beautifulsoup4>=4.15",
+  "pydantic-settings>=2.16",
+]
+
+[project.scripts]
+infinity-mcp = "infinity_mcp.cli:main"
+
+[dependency-groups]
+dev = [
+  "pytest>=9.2",
+  "ruff>=0.17",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.13,<0.14"]
+build-backend = "uv_build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
