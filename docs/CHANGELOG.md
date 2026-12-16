@@ -16,3 +16,10 @@
 - Memory: new tool `infinity_memory`. Procedures are Markdown files with an index, as in
   goprofit-mcp. New settings `INFINITY_MEMORY_DIR` and `INFINITY_EXPORT_DIR`.
 - Commands: `serve`, `login`, `status`, `logout`, `selftest`, `menu`, `dashboard`, `discover`, `query`.
+- Windows: the session-file permission test checks the file mode only on Linux and macOS
+  (Windows has no Unix file modes). All 49 tests pass on Windows 11.
+- README: new "Windows" part with the install steps.
+- Memory: new tool `infinity_memory_save`. It saves a procedure or the index and keeps
+  the old text in `memory/.history/`.
+- Skill `infinity-apprendista`: the user teaches a new procedure, the assistant asks for
+  the pages, screenshots and variables, saves the procedure, and tests it.

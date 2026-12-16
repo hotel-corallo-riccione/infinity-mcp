@@ -82,3 +82,17 @@ procedure maps the user's steps in Scrigno to tool values.
 
 Reports are saved in `INFINITY_EXPORT_DIR` (default: `<download folder>/infinity-mcp`).
 The tool returns the path, not the content: the files are big and are data tables.
+
+## D15. The assistant learns procedures from the user
+
+Users teach new tasks to the assistant like to a trainee. The skill
+`skills/infinity-apprendista` gives the interview (menu path, screens, screenshots, the
+values that change each time, a check for the result), the procedure template and the
+test run. The server instructions say the same in short, for assistants without the
+skill.
+
+Claude Desktop chat has no file tools, so the server has `infinity_memory_save`. It
+writes only Markdown files in the memory folder (no paths), never deletes, and keeps
+each old text in `memory/.history/`. It never calls Scrigno, so it is not behind the
+write guard (D7). A task that no tool can do is saved with "Status: needs a new tool"
+and a section for the developer: the file is the specification of the next tool.

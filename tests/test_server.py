@@ -27,10 +27,13 @@ async def test_tools_are_listed(mcp_client):
         "infinity_status",
         "infinity_login",
         "infinity_memory",
+        "infinity_memory_save",
         "infinity_dashboard_report",
     }
     for name in ("infinity_status", "infinity_memory", "infinity_dashboard_report"):
         assert tools[name].annotations.read_only_hint is True, name
+    save = tools["infinity_memory_save"].annotations
+    assert (save.read_only_hint, save.open_world_hint) == (False, False)
 
 
 async def test_memory(mcp_client, settings):
@@ -57,6 +60,57 @@ async def test_memory_refuses_paths(make_client, fake):
     async with Client(server) as client:
         result = await client.call_tool("infinity_memory", {"file": "../secret.md"})
     assert result.is_error
+
+
+async def test_memory_save_new_then_change(mcp_client, settings, fake):
+    folder = settings.memory_path
+    new = (
+        await mcp_client.call_tool(
+            "infinity_memory_save", {"file": "arrivi", "text": "# Arrivi\nstep 1"}
+        )
+    ).structured_content
+    assert new["created"] is True
+    assert new["previous_copy"] is None
+    assert new["files"] == ["arrivi.md"]
+    assert (folder / "arrivi.md").read_text("utf-8") == "# Arrivi\nstep 1\n"
+
+    changed = (
+        await mcp_client.call_tool(
+            "infinity_memory_save", {"file": "arrivi.md", "text": "# Arrivi\nstep 2\n"}
+        )
+    ).structured_content
+    assert changed["created"] is False
+    assert (folder / "arrivi.md").read_text("utf-8") == "# Arrivi\nstep 2\n"
+    history = list((folder / ".history").glob("arrivi.*.md"))
+    assert [path.read_text("utf-8") for path in history] == ["# Arrivi\nstep 1\n"]
+    assert changed["previous_copy"] == str(history[0])
+    assert changed["files"] == ["arrivi.md"]  # The history is not a memory file.
+
+    same = (
+        await mcp_client.call_tool(
+            "infinity_memory_save", {"file": "arrivi.md", "text": "# Arrivi\nstep 2\n"}
+        )
+    ).structured_content
+    assert same["previous_copy"] is None
+    assert len(list((folder / ".history").iterdir())) == 1
+    assert fake.requests == []  # Scrigno is not touched.
+
+
+@pytest.mark.parametrize(
+    ("file", "text"),
+    [
+        ("../secret.md", "x"),
+        ("sub/file.md", "x"),
+        (".history.md", "x"),
+        ("empty.md", "  \n"),
+    ],
+)
+async def test_memory_save_refuses(make_client, fake, settings, file, text):
+    server = create_server(lambda: make_client(fake))
+    async with Client(server) as client:
+        result = await client.call_tool("infinity_memory_save", {"file": file, "text": text})
+    assert result.is_error
+    assert not settings.memory_path.exists()
 
 
 async def test_status_then_login(mcp_client, fake):

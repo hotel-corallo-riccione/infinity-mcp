@@ -75,6 +75,7 @@ Files: environment, then `./.env`, then `~/.config/infinity-mcp/config.env`.
 | `infinity_status` | Login state. Never logs in. |
 | `infinity_login` | Log in if there is no session. |
 | `infinity_memory` | The user's memory: `INDEX.md` or one Markdown file. Local read only. |
+| `infinity_memory_save` | Save one memory file (whole text). Local only, never Scrigno. The old text goes to `memory/.history/`. |
 | `infinity_dashboard_report` | Dashboard di analisi (tab Date) with the page filters. Saves the printed report (XLSX, XLS or PDF) in the export folder. Returns the path and the number of rows. |
 
 Planned: arrivals and departures, guests in house (totals by default), more reports.
@@ -85,6 +86,10 @@ Same model as goprofit-mcp. The memory folder has `INDEX.md` (which file to read
 which task, how to update the notes) and one Markdown file for each procedure. The
 assistant reads the index before a task, then the procedure file, and calls the tools
 with the values of the procedure. Files can hold real hotel data: they stay out of git.
+
+The assistant saves new and changed procedures with `infinity_memory_save`, so it works
+also in a chat with no file tools. The skill `skills/infinity-apprendista` tells it how
+to learn a new procedure from the user (see D15).
 
 ## Privacy
 

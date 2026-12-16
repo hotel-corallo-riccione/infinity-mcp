@@ -7,7 +7,8 @@ import re
 from collections.abc import AsyncIterator, Callable, Iterator
 from contextlib import asynccontextmanager, contextmanager
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
+from pathlib import Path
 from typing import Annotated, Literal
 
 import httpx2
@@ -32,7 +33,13 @@ contacts or documents only when the user asks for them.
 
 Memory: infinity_memory gives the user's notes and procedures (Markdown files with an
 index). Read the index before a task. If the task has a procedure file, follow it. When
-the user gives a new rule or corrects you, update the file as the index tells.
+the user gives a new rule or corrects you, update the file as the index tells, with
+infinity_memory_save (it keeps the old text).
+
+New tasks: if a task has no procedure, ask the user to teach it, like a trainee: the menu
+path, every screen and setting (screenshots help), the values that change each time,
+and how to check the result. Save it as a procedure and add it to the index. If no tool
+can do it yet, save it anyway as "needs a new tool" and say so.
 
 Reports: infinity_dashboard_report runs Datawarehouse > Dashboard di analisi and saves
 the file (Excel) on this computer. It takes one or two minutes. The file has one row for
@@ -47,9 +54,28 @@ This server is unofficial. It reads the same pages as the web app.
 
 READ_ONLY = ToolAnnotations(read_only_hint=True, open_world_hint=True)
 LOCAL_READ = ToolAnnotations(read_only_hint=True, open_world_hint=False)
+LOCAL_WRITE = ToolAnnotations(
+    read_only_hint=False, destructive_hint=False, idempotent_hint=True, open_world_hint=False
+)
 MEMORY_INDEX = "INDEX.md"
-MEMORY_FILE = re.compile(r"[\w.-]+\.md")  # One file in the memory folder, no path.
+MEMORY_FILE = re.compile(r"[\w-][\w.-]*\.md")  # One file in the memory folder, no path.
+MEMORY_HISTORY = ".history"  # Old versions of the memory files.
+MEMORY_MAX_CHARS = 200_000
 _OPTIONS = dashboard.describe_options()
+
+
+def _memory_name(file: str | None) -> str:
+    """The file name in the memory folder, with .md. Refuses paths."""
+    name = (file or MEMORY_INDEX).strip()
+    if not name.endswith(".md"):
+        name += ".md"
+    if not MEMORY_FILE.fullmatch(name):
+        raise ToolError(f"'{file}' is not a file name of the memory folder.")
+    return name
+
+
+def _memory_files(folder: Path) -> list[str]:
+    return sorted(path.name for path in folder.glob("*.md")) if folder.is_dir() else []
 
 
 def _keys(name: str) -> str:
@@ -81,6 +107,15 @@ class Memory(BaseModel):
     file: str
     exists: bool
     text: str | None
+    files: list[str] = Field(description="All Markdown files of the memory folder.")
+
+
+class MemorySaved(BaseModel):
+    file: str = Field(description="Full path of the saved file.")
+    created: bool = Field(description="True if the file is new.")
+    previous_copy: str | None = Field(
+        description="Copy of the old text, in the .history folder. None for a new file."
+    )
     files: list[str] = Field(description="All Markdown files of the memory folder.")
 
 
@@ -156,20 +191,66 @@ def create_server(client_factory: Callable[[], ScrignoClient] | None = None) -> 
         how to update the notes. If there is no procedure for a task, ask the user.
         """
         folder = app(ctx).client.settings.memory_path
-        name = (file or MEMORY_INDEX).strip()
-        if not name.endswith(".md"):
-            name += ".md"
-        if not MEMORY_FILE.fullmatch(name):
-            raise ToolError(f"'{file}' is not a file name of the memory folder.")
+        name = _memory_name(file)
         try:
             text: str | None = (folder / name).read_text("utf-8")
         except FileNotFoundError:
             text = None
         except OSError as error:
             raise ToolError(f"Cannot read the memory file {folder / name}: {error}") from error
-        files = sorted(path.name for path in folder.glob("*.md")) if folder.is_dir() else []
         return Memory(
-            folder=str(folder), file=name, exists=text is not None, text=text, files=files
+            folder=str(folder),
+            file=name,
+            exists=text is not None,
+            text=text,
+            files=_memory_files(folder),
+        )
+
+    @mcp.tool(title="Save a Scrigno memory file", annotations=LOCAL_WRITE)
+    async def infinity_memory_save(
+        ctx: Context[AppContext],
+        file: Annotated[
+            str,
+            Field(description="File name in the memory folder, for example 'arrivi_giorno.md'."),
+        ],
+        text: Annotated[str, Field(description="The whole new text of the file (Markdown).")],
+    ) -> MemorySaved:
+        """Save one file of the user's memory (a procedure, or INDEX.md). Local only.
+
+        The text replaces the whole file: read the file first, change it, send all of it.
+        The old text is kept in the .history folder. Use it when the user teaches a new
+        procedure or corrects one, and to add the procedure to INDEX.md. Never write guest
+        names, contacts or documents in the memory. Scrigno is not touched.
+        """
+        folder = app(ctx).client.settings.memory_path
+        name = _memory_name(file)
+        if not text.strip():
+            raise ToolError("The text is empty. This tool never deletes a memory file.")
+        if len(text) > MEMORY_MAX_CHARS:
+            raise ToolError(f"The text is too long (more than {MEMORY_MAX_CHARS} characters).")
+        if not text.endswith("\n"):
+            text += "\n"
+        path = folder / name
+        previous: Path | None = None
+        try:
+            old = path.read_text("utf-8") if path.exists() else None
+            if old != text:
+                folder.mkdir(parents=True, exist_ok=True)
+                if old is not None:
+                    history = folder / MEMORY_HISTORY
+                    history.mkdir(exist_ok=True)
+                    stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+                    previous = history / f"{path.stem}.{stamp}.md"
+                    previous.write_text(old, "utf-8")
+                path.write_text(text, "utf-8")
+                log.info("Memory file saved: %s", path)
+        except OSError as error:
+            raise ToolError(f"Cannot save the memory file {path}: {error}") from error
+        return MemorySaved(
+            file=str(path),
+            created=old is None,
+            previous_copy=str(previous) if previous else None,
+            files=_memory_files(folder),
         )
 
     @mcp.tool(

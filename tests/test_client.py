@@ -1,3 +1,4 @@
+import os
 import stat
 
 import pytest
@@ -32,7 +33,10 @@ async def test_login_with_first_company(make_client, settings):
     assert fake.query_posts[0]["sqlcmd"] == "gsfr_qcompany_login"
     assert fake.query_posts[0]["m_cCheck"]
     path = settings.state_dir / "session.json"
-    assert stat.S_IMODE(path.stat().st_mode) == 0o600
+    assert path.exists()
+    if os.name == "posix":
+        # Windows has no Unix file modes: chmod changes only the read-only flag.
+        assert stat.S_IMODE(path.stat().st_mode) == 0o600
 
 
 async def test_login_sends_regional_settings_then_replays(make_client):
