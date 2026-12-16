@@ -274,3 +274,13 @@ consolidato 1, 2, 7, 10, 8, 9, 11, 12 in the same order. Children = `d5_vedi_inf
 
 The report is one sheet: 2 header rows with the filters, then one row per day, segment
 and data type, 157 columns for the example.
+
+Format XLS (Stampa > Formato XLS > Scarica, as the hotel uses it): the same sheet
+"Doc 1", plus Scrigno's Excel macros (VBA modules `MAIN`, `Riepiloghi`, `Numerici`,
+`Grafici`). When the user opens the file in Excel and enables the macros, they make the
+sheets Riepilogo, TipoVenduta, TipoAssegnata, Trattamento (pivot tables, one for each
+chosen segment) and DBase (raw data, 59 columns). The server never runs the macros.
+XLSX has no macros: only "Doc 1". The print window has a field for an Excel model
+(`tbModelXls`, `w_docModel`), empty for this report: the macros come with the report.
+Checked 2026-12-16: the file from the tool and the file from the browser have the same
+sheet and the same macros. **seen**

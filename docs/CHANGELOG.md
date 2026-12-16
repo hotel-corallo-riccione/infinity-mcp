@@ -21,5 +21,7 @@
 - README: new "Windows" part with the install steps.
 - Memory: new tool `infinity_memory_save`. It saves a procedure or the index and keeps
   the old text in `memory/.history/`.
+- Docs: the XLS format of the Dashboard di analisi has Scrigno's Excel macros. They make
+  the summary sheets when the user opens the file in Excel.
 - Skill `infinity-apprendista`: the user teaches a new procedure, the assistant asks for
   the pages, screenshots and variables, saves the procedure, and tests it.
