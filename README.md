@@ -104,6 +104,19 @@ Add this to the MCP settings of your assistant (for example Claude Desktop):
 }
 ```
 
+### One server for several chats
+
+`serve` starts one process for each chat. On a shared machine, run one HTTP server instead
+and point every chat at it. All chats then share one process and one Scrigno session:
+
+```sh
+uv run --directory /path/to/infinity-mcp infinity-mcp serve --port 8801
+claude mcp add --scope user --transport http infinity http://127.0.0.1:8801/mcp
+```
+
+The server listens on 127.0.0.1 only and has no login of its own: anyone who can run
+programs on the machine can use it, and with it the Scrigno login.
+
 ## Windows
 
 These steps worked on Windows 11 with Claude Desktop (Microsoft Store version). Use

@@ -126,7 +126,14 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("-v", "--verbose", action="store_true", help="show debug logs")
     commands = parser.add_subparsers(dest="command", required=True)
 
-    commands.add_parser("serve", help="run the MCP server on stdio (for Claude and other hosts)")
+    serve = commands.add_parser(
+        "serve", help="run the MCP server: stdio by default, or HTTP on localhost with --port"
+    )
+    serve.add_argument(
+        "--port",
+        type=int,
+        help="serve streamable HTTP on 127.0.0.1:PORT/mcp, one process for all local chats",
+    )
     commands.add_parser("login", help="log in and save the session")
     commands.add_parser("status", help="show the saved login state")
     commands.add_parser("logout", help="delete the saved session")
@@ -172,7 +179,11 @@ def main(argv: list[str] | None = None) -> None:
     if args.command == "serve":
         from .server import mcp
 
-        mcp.run()
+        if args.port:
+            # Localhost only: the endpoint has no login of its own.
+            mcp.run(transport="streamable-http", host="127.0.0.1", port=args.port)
+        else:
+            mcp.run()
         return
 
     try:
